@@ -124,6 +124,12 @@ def build_voice_pipeline(api_key):
 
     try:
         groq_client = Groq(api_key=api_key)
+        groq_client.chat.completions.create(
+            model="openai/gpt-oss-120b",
+            messages=[{"role": "user", "content": "Reply with OK."}],
+            temperature=0,
+            max_completion_tokens=8,
+        )
         llm_coach = LLMCoach(groq_client)
         tts = TextToSpeech()
         return VoicePipeline(llm_coach, tts), "AI coaching ready", "green"

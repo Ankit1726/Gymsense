@@ -300,3 +300,33 @@ div[role="menuitem"]:hover,
 [data-testid="stVerticalBlock"] > div > div > h1 {
   text-shadow: 0 0 22px rgba(201, 162, 39, 0.22);
 }
+
+/* Responsive dashboard polish */
+@media (max-width: 900px) {
+  .block-container {
+    padding: 24px 1rem 2rem !important;
+  }
+
+  [data-testid="stSidebar"] {
+    min-width: 280px;
+  }
+
+  [data-testid="stMetric"] {
+    padding: 0.75rem;
+  }
+
+  [data-testid="stMetricValue"] {
+    font-size: 1.25rem !important;
+  }
+}
+
+[data-testid="stExpander"] {
+  border: 1px solid var(--border-subtle);
+  background: rgba(22, 18, 34, 0.72);
+}
+
+[data-testid="stTable"] {
+  border: 1px solid var(--border-subtle);
+  background: rgba(22, 18, 34, 0.72);
+  overflow: hidden;
+}
