@@ -1,11 +1,22 @@
 ## SQLite Setup
 
+import os
 import sqlite3
 import streamlit as st
 from pathlib import Path
 
 # Database Connection Path
-_DB_PATH = str(Path(__file__).parent.parent.parent / "Gym_Data.db")
+# Prefer an environment override; otherwise use a writable workspace/temp location.
+_database_override = os.getenv("GYMSENSE_DB_PATH", "").strip()
+if _database_override:
+    _DB_PATH = str(Path(_database_override))
+else:
+    _workspace_db = Path(__file__).resolve().parents[3] / "Gym_Data.db"
+    try:
+        _workspace_db.touch(exist_ok=True)
+        _DB_PATH = str(_workspace_db)
+    except OSError:
+        _DB_PATH = "/tmp/Gym_Data.db"
 
 
 @st.cache_resource
@@ -33,7 +44,7 @@ def init_db() -> None:
         conn.execute("""
             CREATE TABLE IF NOT EXISTS exercises(
                id              INTEGER PRIMARY KEY AUTOINCREMENT,
-               user_id         INTEGER NOT NULL REFERENCES user(id),
+               user_id         INTEGER NOT NULL REFERENCES users(id),
                exercise_name   TEXT NOT NULL,
                reps            INTEGER NOT NULL DEFAULT 0,
                sets            INTEGER NOT NULL DEFAULT 0,
