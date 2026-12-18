@@ -100,6 +100,40 @@ def _init_db_once():
     return True
 
 
+def get_configured_groq_key():
+    session_key = (st.session_state.get("groq_api_key") or "").strip()
+    if session_key:
+        return session_key
+
+    environment_key = (os.getenv("GROQ_API_KEY") or "").strip()
+    if environment_key:
+        return environment_key
+
+    try:
+        if hasattr(st, "secrets") and "GROQ_API_KEY" in st.secrets:
+            return str(st.secrets["GROQ_API_KEY"]).strip()
+    except Exception:
+        return ""
+
+    return ""
+
+
+def build_voice_pipeline(api_key):
+    if not api_key:
+        return None, "API key missing", "red"
+
+    try:
+        groq_client = Groq(api_key=api_key)
+        llm_coach = LLMCoach(groq_client)
+        tts = TextToSpeech()
+        return VoicePipeline(llm_coach, tts), "AI coaching ready", "green"
+    except Exception as exc:
+        message = str(exc).strip().lower()
+        if "api" in message or "key" in message or "auth" in message:
+            return None, "API key invalid or expired", "red"
+        return None, "AI coaching unavailable", "red"
+
+
 # main window function
 def main():
     st.set_page_config(
@@ -124,19 +158,11 @@ def main():
 
     # voice pipeline
     if "voice_pipeline" not in st.session_state:
-        try:
-            api_key = os.environ.get("GROQ_API_KEY", "")
-
-            if not api_key and hasattr(st, "secrets") and "GROQ_API_KEY" in st.secrets:
-                api_key = st.secrets["GROQ_API_KEY"]
-
-            groq_client = Groq(api_key=api_key)
-            llm_coach = LLMCoach(groq_client)
-            tts = TextToSpeech()
-            st.session_state.voice_pipeline = VoicePipeline(llm_coach, tts)
-
-        except Exception as e:
-            st.session_state.voice_pipeline = None
+        api_key = get_configured_groq_key()
+        pipeline, status_text, status_color = build_voice_pipeline(api_key)
+        st.session_state.voice_pipeline = pipeline
+        st.session_state.ai_status_text = status_text
+        st.session_state.ai_status_color = status_color
 
     # main window entry
     workout_started = st.session_state.get("workout_started", False)
@@ -146,6 +172,30 @@ def main():
 
         if st.session_state.username:
             st.caption(f"Login as 👤 {st.session_state.username}")
+
+        ai_status = st.session_state.get("ai_status_text", "AI coaching unavailable")
+        ai_status_color = st.session_state.get("ai_status_color", "red")
+        status_icon = "🟢" if ai_status_color == "green" else "🔴"
+        st.caption(f"{status_icon} {ai_status}")
+
+        with st.expander("AI Coach API Key", expanded=not st.session_state.voice_pipeline):
+            key_input = st.text_input(
+                "Groq API Key",
+                type="password",
+                placeholder="gsk_...",
+                help="Enter a valid key only for this browser session. It is not written to the project.",
+            )
+            if st.button("Apply API Key", use_container_width=True):
+                if not key_input.strip():
+                    st.session_state.ai_status_text = "API key missing"
+                    st.session_state.ai_status_color = "red"
+                else:
+                    st.session_state.groq_api_key = key_input.strip()
+                    pipeline, status_text, status_color = build_voice_pipeline(key_input.strip())
+                    st.session_state.voice_pipeline = pipeline
+                    st.session_state.ai_status_text = status_text
+                    st.session_state.ai_status_color = status_color
+                st.rerun()
 
         st.divider()
         st.subheader("Workout Plan")
@@ -269,7 +319,7 @@ def main():
                 st.metric("Balance Status", st.session_state.balance_status)
 
     # main window screen
-    st.title("AI Real Time Gym Assistent System🏋️")
+    st.title("AI Real-Time Gym Coach🏋️")
     st.markdown("Real-time pose detection with proactive AI voice coaching.")
 
     if st.session_state.get("audio_to_play"):
@@ -291,7 +341,7 @@ def main():
                 background-color: var(--bg-panel, #161222);
                 margin-top: 32px;
             ">
-                <h2 style="color: var(--accent-hover, #e7c96a); margin-bottom:8px;">👈 Set your workout plan</h2>
+                <h2 style="color: var(--accent-hover, #e7c96a); margin-bottom:8px;">Set your workout plan</h2>
                 <p style="font-size:1.05rem;">
                     Choose your exercise, sets and reps in the sidebar,<br>
                     then click <strong>Start Workout</strong> to activate the camera and AI coach.
